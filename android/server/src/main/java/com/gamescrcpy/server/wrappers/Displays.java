@@ -11,6 +11,8 @@ import java.util.List;
 
 public final class Displays {
 
+    public static final int AUTO_DISPLAY_ID = 0xFFFF;
+    private static final int TYPE_INTERNAL = 1;
     private static final int TYPE_EXTERNAL = 2;
     private static final int TYPE_VIRTUAL = 5;
     private static final String EXTENDED_NAME = "RedmiKPad-Extended";
@@ -19,20 +21,36 @@ public final class Displays {
     }
 
     static int preferredDisplayId(int requested, List<DisplayChoice> choices) {
-        if (requested == 0xFFFF) {
-            final List<DisplayChoice> extended = choices.stream()
-                    .filter(choice -> choice.type() == TYPE_VIRTUAL && EXTENDED_NAME.equals(choice.name())).toList();
-            return extended.size() == 1 ? extended.get(0).id() : 0;
+        if (requested == AUTO_DISPLAY_ID) {
+            int found = -1;
+            for (DisplayChoice choice : choices) {
+                if (choice.type() != TYPE_VIRTUAL || !EXTENDED_NAME.equals(choice.name())) {
+                    continue;
+                }
+                if (found >= 0) {
+                    return 0;
+                }
+                found = choice.id();
+            }
+            return found >= 0 ? found : 0;
         }
         final DisplayChoice physical = choices.stream().filter(choice -> choice.id() == requested)
                 .findFirst().orElse(null);
         if (physical == null || physical.type() != TYPE_EXTERNAL) {
             return requested;
         }
-        final List<DisplayChoice> extended = choices.stream()
-                .filter(choice -> choice.type() == TYPE_VIRTUAL && EXTENDED_NAME.equals(choice.name())
-                        && choice.width() == physical.width() && choice.height() == physical.height()).toList();
-        return extended.size() == 1 ? extended.get(0).id() : requested;
+        int found = -1;
+        for (DisplayChoice choice : choices) {
+            if (choice.type() != TYPE_VIRTUAL || !EXTENDED_NAME.equals(choice.name())
+                    || choice.width() != physical.width() || choice.height() != physical.height()) {
+                continue;
+            }
+            if (found >= 0) {
+                return 0;
+            }
+            found = choice.id();
+        }
+        return found >= 0 ? found : 0;
     }
 
     private static Displays instance;
@@ -71,7 +89,7 @@ public final class Displays {
         }
         for (int id : ids) {
             final Object info = rawInfo(id);
-            if (info != null && !ownVirtualDisplay(info) && displayType(info) != TYPE_EXTERNAL) {
+            if (info != null && selectable(info)) {
                 displays.add(snapshot(id, info));
             }
         }
@@ -103,7 +121,7 @@ public final class Displays {
 
     public DisplaySnapshot snapshot(int displayId) throws PlatformException {
         final Object info = rawInfo(displayId);
-        return info == null || ownVirtualDisplay(info) ? null : snapshot(displayId, info);
+        return info == null || !selectable(info) ? null : snapshot(displayId, info);
     }
 
     public DisplaySnapshot snapshotOfAny(int displayId) throws PlatformException {
@@ -119,21 +137,18 @@ public final class Displays {
         }
     }
 
-    private int displayType(Object info) throws PlatformException {
+    private boolean selectable(Object info) throws PlatformException {
         try {
-            return fields.type.getInt(info);
+            return selectable(fields.type.getInt(info), fields.ownerUid.getInt(info), Process.myUid(),
+                    (String) fields.name.get(info));
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new PlatformException("unexpected DisplayInfo layout", e);
         }
     }
 
-    private boolean ownVirtualDisplay(Object info) throws PlatformException {
-        try {
-            return ownVirtualDisplay(fields.type.getInt(info), fields.ownerUid.getInt(info), Process.myUid(),
-                    (String) fields.name.get(info));
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            throw new PlatformException("unexpected DisplayInfo layout", e);
-        }
+    static boolean selectable(int type, int ownerUid, int processUid, String name) {
+        return (type == TYPE_INTERNAL || type == TYPE_VIRTUAL)
+                && !ownVirtualDisplay(type, ownerUid, processUid, name);
     }
 
     static boolean ownVirtualDisplay(int type, int ownerUid, int processUid, String name) {

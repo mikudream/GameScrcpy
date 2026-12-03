@@ -157,7 +157,7 @@ public final class VideoController {
             return Displays.get().preferredDisplayId(requested);
         } catch (PlatformException e) {
             Log.w("cannot resolve the extended display, keeping display " + requested, e);
-            return requested;
+            return requested == Displays.AUTO_DISPLAY_ID ? 0 : requested;
         }
     }
 
