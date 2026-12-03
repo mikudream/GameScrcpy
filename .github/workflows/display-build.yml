@@ -11,7 +11,7 @@ permissions:
 jobs:
   portable:
     runs-on: windows-2022
-    timeout-minutes: 150
+    timeout-minutes: 45
     env:
       QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
       GS_FORCE_WARP: "1"
@@ -42,9 +42,9 @@ jobs:
         shell: pwsh
         run: |
           $env:GS_QT_DIR = $env:QT_ROOT_DIR
-          cmake --preset ci
+          cmake --preset ci --log-level=STATUS
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build --preset ci
+          cmake --build --preset ci --parallel 2 --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test
         run: ctest --preset ci --output-on-failure
