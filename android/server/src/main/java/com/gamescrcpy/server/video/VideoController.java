@@ -22,9 +22,11 @@ import com.gamescrcpy.server.session.ControlWriter;
 import com.gamescrcpy.server.transport.FrameEndpoint;
 import com.gamescrcpy.server.transport.MediaEndpoint;
 import com.gamescrcpy.server.wrappers.PlatformException;
+import com.gamescrcpy.server.wrappers.Displays;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.IntSupplier;
+import java.util.function.IntUnaryOperator;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
@@ -50,6 +52,7 @@ public final class VideoController {
     private final long firstFrameTimeoutNanos;
     private final LongSupplier clock;
     private final IntSupplier sdkInt;
+    private final IntUnaryOperator displayResolver;
     private final SessionCounter counter = new SessionCounter();
     private final Object lifecycle = new Object();
     private final LinkFallback fallback = new LinkFallback();
@@ -106,7 +109,8 @@ public final class VideoController {
                            EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
                            IndependentDisplays independent) {
         this(factory, encoders, sizeSupport, displays, independent, VideoController::prepareLooper,
-                VideoStreamer.FIRST_FRAME_TIMEOUT_NANOS, MediaClock::nowUs, () -> Build.VERSION.SDK_INT);
+                VideoStreamer.FIRST_FRAME_TIMEOUT_NANOS, MediaClock::nowUs, () -> Build.VERSION.SDK_INT,
+                VideoController::preferredDisplayId);
     }
 
     VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
@@ -128,6 +132,14 @@ public final class VideoController {
                     EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
                     IndependentDisplays independent, Runnable threadSetup, long firstFrameTimeoutNanos,
                     LongSupplier clock, IntSupplier sdkInt) {
+        this(factory, encoders, sizeSupport, displays, independent, threadSetup, firstFrameTimeoutNanos, clock,
+                sdkInt, id -> id);
+    }
+
+    VideoController(EncodingSession.Factory factory, Supplier<List<Encoder>> encoders,
+                    EncoderLadder.SizeSupport sizeSupport, VideoStreamer.DisplaySource displays,
+                    IndependentDisplays independent, Runnable threadSetup, long firstFrameTimeoutNanos,
+                    LongSupplier clock, IntSupplier sdkInt, IntUnaryOperator displayResolver) {
         this.factory = factory;
         this.encoders = encoders;
         this.sizeSupport = sizeSupport;
@@ -137,6 +149,16 @@ public final class VideoController {
         this.firstFrameTimeoutNanos = firstFrameTimeoutNanos;
         this.clock = clock;
         this.sdkInt = sdkInt;
+        this.displayResolver = displayResolver;
+    }
+
+    private static int preferredDisplayId(int requested) {
+        try {
+            return Displays.get().preferredDisplayId(requested);
+        } catch (PlatformException e) {
+            Log.w("cannot resolve the extended display, keeping display " + requested, e);
+            return requested;
+        }
     }
 
     public Current current() {
@@ -201,7 +223,8 @@ public final class VideoController {
             notice(NoticeLevel.ERROR, ErrorCode.CHANNEL_UNAVAILABLE, "this phone cannot run an independent display");
             return;
         }
-        if (!independentWanted && !physicalDisplayFits(message)) {
+        final int preferred = independentWanted ? NO_DISPLAY : displayResolver.applyAsInt((int) message.displayId);
+        if (!independentWanted && !physicalDisplayFits(message, preferred)) {
             return;
         }
         boolean restored;
@@ -235,7 +258,7 @@ public final class VideoController {
                     released = shown;
                     shown = null;
                 }
-                displayId = (int) message.displayId;
+                displayId = preferred;
             }
             synchronized (this) {
                 final VideoSettings requested = VideoSettings.from(message).withDisplayId(displayId)
@@ -269,8 +292,7 @@ public final class VideoController {
         }
     }
 
-    private boolean physicalDisplayFits(ConfigureVideo message) {
-        final int displayId = (int) message.displayId;
+    private boolean physicalDisplayFits(ConfigureVideo message, int displayId) {
         final DisplaySnapshot display = displays.snapshot(displayId);
         if (display == null) {
             notice(NoticeLevel.ERROR, ErrorCode.NOT_FOUND, "display " + displayId + " is not on this phone");

@@ -390,6 +390,19 @@ class VideoControllerTest {
     }
 
     @Test
+    void externalDisplayRequestUsesTheResolvedVideoAndInputDisplay() {
+        final VideoController resolved = new VideoController(factory, () -> FakeEncoding.ENCODERS,
+                (e, w, h) -> true, id -> snapshot(id, 2560, 1440, 0, 240), null, () -> {
+                }, TimeUnit.SECONDS.toNanos(1), MediaClock::nowUs, () -> 37, id -> id == 2 ? 30 : id);
+        final ConfigureVideo request = configure(VideoSource.DISPLAY);
+        request.displayId = 2;
+        resolved.configure(request);
+        assertEquals(30, resolved.videoDisplay());
+        assertEquals(2, request.displayId, "the caller's configuration is not mutated");
+        resolved.close();
+    }
+
+    @Test
     void r12ADisplayThatIsNotOnThePhoneIsRefusedAndNothingStreams() throws Exception {
         final VideoController apps = withScreens(snapshot(0, 1080, 2400, 0, 420));
         final Pipe control = new Pipe();

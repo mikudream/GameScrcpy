@@ -11,7 +11,29 @@ import java.util.List;
 
 public final class Displays {
 
+    private static final int TYPE_EXTERNAL = 2;
     private static final int TYPE_VIRTUAL = 5;
+    private static final String EXTENDED_NAME = "RedmiKPad-Extended";
+
+    record DisplayChoice(int id, int type, String name, int width, int height) {
+    }
+
+    static int preferredDisplayId(int requested, List<DisplayChoice> choices) {
+        if (requested == 0xFFFF) {
+            final List<DisplayChoice> extended = choices.stream()
+                    .filter(choice -> choice.type() == TYPE_VIRTUAL && EXTENDED_NAME.equals(choice.name())).toList();
+            return extended.size() == 1 ? extended.get(0).id() : 0;
+        }
+        final DisplayChoice physical = choices.stream().filter(choice -> choice.id() == requested)
+                .findFirst().orElse(null);
+        if (physical == null || physical.type() != TYPE_EXTERNAL) {
+            return requested;
+        }
+        final List<DisplayChoice> extended = choices.stream()
+                .filter(choice -> choice.type() == TYPE_VIRTUAL && EXTENDED_NAME.equals(choice.name())
+                        && choice.width() == physical.width() && choice.height() == physical.height()).toList();
+        return extended.size() == 1 ? extended.get(0).id() : requested;
+    }
 
     private static Displays instance;
 
@@ -49,11 +71,34 @@ public final class Displays {
         }
         for (int id : ids) {
             final Object info = rawInfo(id);
-            if (info != null && !ownVirtualDisplay(info)) {
+            if (info != null && !ownVirtualDisplay(info) && displayType(info) != TYPE_EXTERNAL) {
                 displays.add(snapshot(id, info));
             }
         }
         return displays;
+    }
+
+    public int preferredDisplayId(int requested) throws PlatformException {
+        final List<DisplayChoice> choices = new ArrayList<>();
+        final int[] ids;
+        try {
+            ids = (int[]) getDisplayIds.invoke(global);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new PlatformException("cannot list displays", e);
+        }
+        for (int id : ids) {
+            final Object info = rawInfo(id);
+            if (info == null) {
+                continue;
+            }
+            try {
+                choices.add(new DisplayChoice(id, fields.type.getInt(info), (String) fields.name.get(info),
+                        fields.logicalWidth.getInt(info), fields.logicalHeight.getInt(info)));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                throw new PlatformException("unexpected DisplayInfo layout", e);
+            }
+        }
+        return preferredDisplayId(requested, choices);
     }
 
     public DisplaySnapshot snapshot(int displayId) throws PlatformException {
@@ -71,6 +116,14 @@ public final class Displays {
             return getDisplayInfo.invoke(global, displayId);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new PlatformException("cannot read display " + displayId, e);
+        }
+    }
+
+    private int displayType(Object info) throws PlatformException {
+        try {
+            return fields.type.getInt(info);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new PlatformException("unexpected DisplayInfo layout", e);
         }
     }
 
