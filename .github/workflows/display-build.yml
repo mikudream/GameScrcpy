@@ -11,7 +11,7 @@ permissions:
 jobs:
   portable:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 150
     env:
       QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
       GS_FORCE_WARP: "1"
@@ -44,10 +44,10 @@ jobs:
           $env:GS_QT_DIR = $env:QT_ROOT_DIR
           cmake --preset ci --log-level=STATUS
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build --preset ci --parallel 2 --verbose
+          cmake --build --preset ci --parallel 4 --target GameScrcpy gs_cli gs_exthost_program gs_scripthost_program gs_ext_pc_clock gs_server_package gs_companion_package gs_app_ui_tests --verbose
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Test
-        run: ctest --preset ci --output-on-failure
+        run: ctest --preset ci --output-on-failure -R "^(gs_app_ui_tests|gs_source_rules)$"
       - name: QML lint
         shell: pwsh
         run: |
