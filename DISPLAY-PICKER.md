@@ -24,4 +24,4 @@ GitHub Actions：Display picker portable build。成功运行后，Artifacts 中
 
 本地构建与测试见 CONTRIBUTING.md。需要 MSVC、Qt 6.12.1、JDK17 和 Android SDK。
 
-当前验证状态以 Actions 最近运行结果为准。源码规则检查已通过；本机 Java 编译已通过，本机完整测试受离线 JUnit 缓存缺失影响。Windows 构建和真实设备投屏验证尚待完成。
+当前验证结果：源码规则检查通过；本机改版服务端 release APK 构建成功；目标设备握手成功并返回显示 ID 0、2、20；指定 ID 20（虚拟扩展屏）成功编码 21 帧 2560×1440 H.264，指定 ID 2（实体外屏）成功编码 82 帧 2560×1440 H.264。Windows 便携包由 GitHub Actions 构建中。由于本机离线 JUnit 缓存和 Maven TLS 下载受限，完整 JUnit 测试未能在本机完成；新增 Java 测试源码已编译检查通过。
