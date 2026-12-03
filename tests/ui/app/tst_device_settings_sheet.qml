@@ -35,10 +35,17 @@ Item {
             SettingsCatalog.entries = ({
                 "touch.method": { title: "Touch method", description: "",
                                   choices: ["inject", "uhid", "aoa", "none"], defaultValue: "inject",
-                                  perDevice: true }
+                                  perDevice: true },
+                "video.displayId": { title: "Display", description: "", kind: "integer",
+                                     minimum: 0, maximum: 65535, defaultValue: 0, perDevice: true }
             })
             SettingsCatalog.extensionGroups = []
             DeviceManager.sorted.clear()
+            DeviceManager.phones = [{
+                serial: "aid:1",
+                displays: [{ id: 0, width: 1080, height: 2400, rotation: 0 },
+                           { id: 2, width: 1080, height: 1920, rotation: 1 }]
+            }]
         }
 
         function makeSheet(): var {
@@ -57,6 +64,35 @@ Item {
             tryVerify(() => test.sheet.opened)
             test.touchMethod = findChild(test.sheet, "phoneTouchMethod")
             verify(test.touchMethod !== null)
+        }
+
+        function test_R12_deviceDisplaySelectionWritesThePhoneOverride() {
+            const setting = findChild(test.sheet, "phoneVideoDisplay")
+            verify(setting !== null)
+            verify(setting.visible)
+            compare(setting.scopeDevice, "aid:1")
+            compare(setting.searched, false)
+            compare(setting.displays.length, 2)
+
+            const select = findChild(setting, "videoDisplaySelect")
+            verify(select !== null)
+            compare(select.model, ["Main display", "Display 2 · 1920 × 1080"])
+            select.activated(1)
+            compare(AppSettings.deviceValues["aid:1/video.displayId"], 2)
+        }
+
+        function test_R12_displayListRefreshDoesNotKeepStaleNumbers() {
+            const setting = findChild(test.sheet, "phoneVideoDisplay")
+            verify(setting !== null)
+            DeviceManager.phones = [{
+                serial: "aid:1",
+                displays: [{ id: 0, width: 1440, height: 2560, rotation: 0 },
+                           { id: 7, width: 1200, height: 2000, rotation: 0 }]
+            }]
+            DeviceManager.detailsChanged()
+            tryCompare(setting, "displays", DeviceManager.phones[0].displays)
+            const select = findChild(setting, "videoDisplaySelect")
+            compare(select.model, ["Main display", "Display 7 · 2000 × 1200"])
         }
 
         function cleanup() {

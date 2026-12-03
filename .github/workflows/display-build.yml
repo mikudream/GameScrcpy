@@ -1,0 +1,72 @@
+name: Display picker portable build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["feature/display-picker"]
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      QSG_RHI_PREFER_SOFTWARE_RENDERER: "1"
+      GS_FORCE_WARP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.12.1"
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtshadertools qttasktree
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@8e4ea786f8a4f9dc578516738a137dec80a0362c
+          cache: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: android-actions/setup-android@v3
+      - name: Build and test Android
+        working-directory: android
+        run: .\gradlew.bat build --console=plain
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure and build
+        shell: pwsh
+        run: |
+          $env:GS_QT_DIR = $env:QT_ROOT_DIR
+          cmake --preset ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Test
+        run: ctest --preset ci --output-on-failure
+      - name: QML lint
+        shell: pwsh
+        run: |
+          $out = cmake --build --preset ci --target all_qmllint 2>&1
+          $out
+          if ($LASTEXITCODE -ne 0 -or ($out | Select-String -Pattern '^(Warning|Error):')) { exit 1 }
+      - name: Package portable build
+        shell: pwsh
+        run: .\tools\package.ps1 -BuildDir build/ci -NoSetup -Smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameScrcpy-2.3.0-display-picker-portable
+          path: dist/*-portable.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-test-logs
+          path: |
+            build/ci/Testing/Temporary/
+            android/**/build/reports/

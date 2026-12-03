@@ -76,10 +76,16 @@ public final class Displays {
 
     private boolean ownVirtualDisplay(Object info) throws PlatformException {
         try {
-            return fields.type.getInt(info) == TYPE_VIRTUAL && fields.ownerUid.getInt(info) == Process.myUid();
+            return ownVirtualDisplay(fields.type.getInt(info), fields.ownerUid.getInt(info), Process.myUid(),
+                    (String) fields.name.get(info));
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new PlatformException("unexpected DisplayInfo layout", e);
         }
+    }
+
+    static boolean ownVirtualDisplay(int type, int ownerUid, int processUid, String name) {
+        return type == TYPE_VIRTUAL && ownerUid == processUid
+                && ("GameScrcpy".equals(name) || "gamescrcpy".equals(name));
     }
 
     private DisplaySnapshot snapshot(int displayId, Object info) throws PlatformException {
@@ -148,6 +154,7 @@ public final class Displays {
         final Field state;
         final Field type;
         final Field ownerUid;
+        final Field name;
         final Field displayCutout;
         final Field supportedModes;
 
@@ -162,7 +169,9 @@ public final class Displays {
             state = info.getDeclaredField("state");
             type = info.getDeclaredField("type");
             ownerUid = info.getDeclaredField("ownerUid");
+            name = info.getDeclaredField("name");
             displayCutout = info.getDeclaredField("displayCutout");
+            name.setAccessible(true);
             supportedModes = optionalField(info, "supportedModes");
         }
 

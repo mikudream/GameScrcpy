@@ -69,6 +69,23 @@ SettingsSheet {
         backNotice.show(qsTr("Back to the global settings"), "info")
     }
 
+    Connections {
+        target: DeviceManager
+
+        function refreshDetails() {
+            if (sheet.visible && sheet.deviceId !== "")
+                sheet.details = DeviceManager.phoneDetails(sheet.deviceId)
+        }
+
+        function onDetailsChanged() {
+            refreshDetails()
+        }
+
+        function onDataChanged() {
+            refreshDetails()
+        }
+    }
+
     Instantiator {
         id: liveRows
 
@@ -206,6 +223,14 @@ SettingsSheet {
 
     Column {
         Layout.fillWidth: true
+
+        VideoDisplaySetting {
+            objectName: "phoneVideoDisplay"
+            path: "video.displayId"
+            scopeDevice: sheet.deviceId
+            searched: false
+            displays: sheet.details.displays ?? []
+        }
 
         SliderSetting {
             objectName: "phoneMaxSize"
