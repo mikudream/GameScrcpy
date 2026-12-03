@@ -18,7 +18,7 @@ Item {
 
         function entry(title: string): var {
             return { title: title, description: "", page: "video", kind: "integer", minimum: 0, maximum: 65535,
-                     perDevice: true, defaultValue: 0 }
+                     perDevice: true, defaultValue: title === "Display" ? 65535 : 0 }
         }
 
         function init() {
@@ -72,10 +72,10 @@ Item {
         function test_R12_theDisplaysOfThePhoneAreListedAndOneIsChosenForThisPhone() {
             const select = findChild(test.page, "videoDisplaySelect")
             verify(select !== null)
-            compare(select.model, ["Main display", "Display 2 · 1920 × 1080"])
+            compare(select.model, ["Automatic (prefer RedmiKPad virtual display)", "Main display", "Display 2 · 1920 × 1080"])
             compare(select.currentIndex, 0)
 
-            select.activated(1)
+            select.activated(2)
 
             compare(AppSettings.deviceValues["aid:1/video.displayId"], 2)
         }
@@ -85,8 +85,8 @@ Item {
 
             const select = findChild(test.page, "videoDisplaySelect")
             verify(select !== null)
-            compare(select.model, ["Main display", "Display 2 · 1920 × 1080", "Display 5 (not on this phone now)"])
-            compare(select.currentIndex, 2)
+            compare(select.model, ["Automatic (prefer RedmiKPad virtual display)", "Main display", "Display 2 · 1920 × 1080", "Display 5 (not on this phone now)"])
+            compare(select.currentIndex, 3)
         }
 
         function test_R12_aCropThatDoesNotFitTheChosenDisplaySaysItsSize() {
@@ -94,12 +94,12 @@ Item {
             verify(problem !== null)
             compare(problem.visible, false)
 
-            AppSettings.overrides = ({ "aid:1": { "video.cropWidth": 1080, "video.cropHeight": 1200,
+            AppSettings.overrides = ({ "aid:1": { "video.displayId": 0, "video.cropWidth": 1080, "video.cropHeight": 1200,
                                                   "video.cropY": 1200 } })
             compare(problem.text, "")
             compare(problem.visible, false)
 
-            AppSettings.overrides = ({ "aid:1": { "video.cropWidth": 1080, "video.cropHeight": 1300,
+            AppSettings.overrides = ({ "aid:1": { "video.displayId": 0, "video.cropWidth": 1080, "video.cropHeight": 1300,
                                                   "video.cropY": 1200 } })
             compare(problem.text, "The crop is larger than the 1080 × 2400 display.")
             tryCompare(problem, "visible", true)
@@ -114,6 +114,7 @@ Item {
         }
 
         function test_R12_theCropIsChosenByDraggingABoxOnThePhoneScreen() {
+            AppSettings.overrides = ({ "aid:1": { "video.displayId": 0 } })
             test.page.openCropDialog()
             const dialog = findChild(test.page, "videoCropDialog")
             verify(dialog !== null)

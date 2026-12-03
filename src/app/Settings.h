@@ -268,7 +268,7 @@ struct Video {
     std::string encoder;
     std::int32_t bitrateKbps = 8000;
     PicturePriority priority = PicturePriority::Balanced;
-    std::int32_t displayId = 0;
+    std::int32_t displayId = 0xFFFF;
     std::int32_t cropX = 0;
     std::int32_t cropY = 0;
     std::int32_t cropWidth = 0;

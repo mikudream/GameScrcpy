@@ -232,7 +232,9 @@ Item {
     }
 
     readonly property size naturalScreen: {
-        const chosen = Number(settingOf("video.displayId") ?? 0)
+        const chosen = Number(settingOf("video.displayId") ?? 65535)
+        if (chosen === 65535)
+            return Qt.size(0, 0)
         const display = (phone.displays ?? []).find(entry => Number(entry.id) === chosen) ?? null
         if (display === null)
             return Qt.size(0, 0)

@@ -8,13 +8,15 @@ SettingRow {
     id: row
 
     property var displays: []
-    readonly property int chosen: Number(value ?? 0)
+    readonly property int chosen: Number(value ?? 65535)
     readonly property var choices: {
-        const known = [0].concat(displays.map(display => Number(display.id)).filter(id => id !== 0))
+        const known = [65535, 0].concat(displays.map(display => Number(display.id)).filter(id => id !== 0 && id !== 65535))
         return known.indexOf(chosen) >= 0 ? known : known.concat([chosen])
     }
 
     function titleOf(id: int): string {
+        if (id === 65535)
+            return qsTr("Automatic (prefer RedmiKPad virtual display)")
         if (id === 0)
             return qsTr("Main display")
         const found = displays.find(display => Number(display.id) === id) ?? null
@@ -24,7 +26,7 @@ SettingRow {
                                                     .arg(Math.min(found.width, found.height))
     }
 
-    globalText: titleOf(Number(globalValue ?? 0))
+    globalText: titleOf(Number(globalValue ?? 65535))
 
     Select {
         id: select

@@ -37,7 +37,7 @@ Item {
                                   choices: ["inject", "uhid", "aoa", "none"], defaultValue: "inject",
                                   perDevice: true },
                 "video.displayId": { title: "Display", description: "", kind: "integer",
-                                     minimum: 0, maximum: 65535, defaultValue: 0, perDevice: true }
+                                     minimum: 0, maximum: 65535, defaultValue: 65535, perDevice: true }
             })
             SettingsCatalog.extensionGroups = []
             DeviceManager.sorted.clear()
@@ -76,8 +76,8 @@ Item {
 
             const select = findChild(setting, "videoDisplaySelect")
             verify(select !== null)
-            compare(select.model, ["Main display", "Display 2 · 1920 × 1080"])
-            select.activated(1)
+            compare(select.model, ["Automatic (prefer RedmiKPad virtual display)", "Main display", "Display 2 · 1920 × 1080"])
+            select.activated(2)
             compare(AppSettings.deviceValues["aid:1/video.displayId"], 2)
             compare(AppSettings.deviceWrites, 1)
             compare(AppSettings.globalWrites, 0)
@@ -102,10 +102,10 @@ Item {
                 DeviceManager.dataChanged()
             tryCompare(setting, "displays", DeviceManager.phones[0].displays)
             const select = findChild(setting, "videoDisplaySelect")
-            compare(select.model, ["Main display", "Display 7 · 2000 × 1200"])
+            compare(select.model, ["Automatic (prefer RedmiKPad virtual display)", "Main display", "Display 7 · 2000 × 1200"])
             compare(AppSettings.deviceWrites, 0)
 
-            select.activated(1)
+            select.activated(2)
 
             compare(AppSettings.deviceValues["aid:1/video.displayId"], 7)
             compare(AppSettings.deviceWrites, 1)

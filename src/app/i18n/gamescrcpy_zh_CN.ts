@@ -30875,6 +30875,10 @@
 <context>
     <name>VideoDisplaySetting</name>
     <message>
+        <source>Automatic (prefer RedmiKPad virtual display)</source>
+        <translation>自动（优先 RedmiKPad 虚拟屏）</translation>
+    </message>
+    <message>
         <source>Main display</source>
         <translation>主显示器</translation>
     </message>
