@@ -32,7 +32,6 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
-      - uses: android-actions/setup-android@v3
       - name: Build and test Android
         working-directory: android
         run: .\gradlew.bat build --console=plain

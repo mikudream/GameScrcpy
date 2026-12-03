@@ -79,9 +79,16 @@ Item {
             compare(select.model, ["Main display", "Display 2 · 1920 × 1080"])
             select.activated(1)
             compare(AppSettings.deviceValues["aid:1/video.displayId"], 2)
+            compare(AppSettings.deviceWrites, 1)
+            compare(AppSettings.globalWrites, 0)
         }
 
-        function test_R12_displayListRefreshDoesNotKeepStaleNumbers() {
+        function test_R12_displayListRefreshDoesNotKeepStaleNumbers_data() {
+            return [{ tag: "details", signal: "detailsChanged" },
+                    { tag: "reconnect", signal: "dataChanged" }]
+        }
+
+        function test_R12_displayListRefreshDoesNotKeepStaleNumbers(data) {
             const setting = findChild(test.sheet, "phoneVideoDisplay")
             verify(setting !== null)
             DeviceManager.phones = [{
@@ -89,16 +96,27 @@ Item {
                 displays: [{ id: 0, width: 1440, height: 2560, rotation: 0 },
                            { id: 7, width: 1200, height: 2000, rotation: 0 }]
             }]
-            DeviceManager.detailsChanged()
+            if (data.signal === "detailsChanged")
+                DeviceManager.detailsChanged()
+            else
+                DeviceManager.dataChanged()
             tryCompare(setting, "displays", DeviceManager.phones[0].displays)
             const select = findChild(setting, "videoDisplaySelect")
             compare(select.model, ["Main display", "Display 7 · 2000 × 1200"])
+            compare(AppSettings.deviceWrites, 0)
+
+            select.activated(1)
+
+            compare(AppSettings.deviceValues["aid:1/video.displayId"], 7)
+            compare(AppSettings.deviceWrites, 1)
+            compare(AppSettings.globalWrites, 0)
         }
 
         function cleanup() {
             test.sheet.destroy()
             test.sheet = null
             test.touchMethod = null
+            DeviceManager.phones = []
         }
 
         function test_R12_thePhoneSheetConfirmsAoaLikeTheSettingsPage() {
