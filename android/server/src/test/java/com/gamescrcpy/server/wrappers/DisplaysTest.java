@@ -28,6 +28,7 @@ class DisplaysTest {
         assertEquals(30, Displays.preferredDisplayId(0xFFFF, choices));
         assertEquals(30, Displays.preferredDisplayId(2, choices));
         assertEquals(30, Displays.preferredDisplayId(30, choices));
+        assertEquals(30, Displays.preferredDisplayId(99, choices));
     }
 
     @Test
@@ -40,6 +41,7 @@ class DisplaysTest {
         assertEquals(0, Displays.preferredDisplayId(0, choices));
         assertEquals(0, Displays.preferredDisplayId(2, choices));
         assertEquals(31, Displays.preferredDisplayId(31, choices));
+        assertEquals(0, Displays.preferredDisplayId(2, List.of(choices.get(0))));
         assertFalse(Displays.selectable(2, 2000, 2000, "VX2758-2K-PRO"));
         assertFalse(Displays.selectable(3, 2000, 2000, "Wi-Fi display"));
         assertTrue(Displays.selectable(1, 2000, 2000, "Built-in"));

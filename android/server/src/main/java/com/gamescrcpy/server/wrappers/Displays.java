@@ -36,7 +36,10 @@ public final class Displays {
         }
         final DisplayChoice physical = choices.stream().filter(choice -> choice.id() == requested)
                 .findFirst().orElse(null);
-        if (physical == null || physical.type() != TYPE_EXTERNAL) {
+        if (physical == null) {
+            return preferredDisplayId(AUTO_DISPLAY_ID, choices);
+        }
+        if (physical.type() != TYPE_EXTERNAL) {
             return requested;
         }
         int found = -1;
