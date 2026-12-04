@@ -134,7 +134,7 @@ Item {
             fuzzyCompare(AppSettings.deviceValues["aid:1/video.cropWidth"], 540, 20)
             fuzzyCompare(AppSettings.deviceValues["aid:1/video.cropHeight"], 1200, 20)
 
-            AppSettings.overrides = ({ "aid:1": { "video.cropX": 270, "video.cropY": 600, "video.cropWidth": 540,
+            AppSettings.overrides = ({ "aid:1": { "video.displayId": 0, "video.cropX": 270, "video.cropY": 600, "video.cropWidth": 540,
                                                   "video.cropHeight": 1200 } })
             compare([frame.area.x, frame.area.y, frame.area.width, frame.area.height], [0.25, 0.25, 0.5, 0.5])
 
