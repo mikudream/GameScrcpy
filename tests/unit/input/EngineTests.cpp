@@ -1666,3 +1666,32 @@ TEST_CASE("a wheel tap cell chosen again inside its hold window taps twice")
     h.engine.tick(ms(74));
     CHECK(h.engine.activeTouches() == 0);
 }
+
+TEST_CASE("a WASD wheel with a glide slides out of its centre instead of jumping")
+{
+    Harness h(R"("controls":[{"id":"move","type":"wasd","anchor":"bottomLeft","offset":[0.2,-0.2],
+        "radius":0.1,"glideMs":120,
+        "inputs":{"up":"KeyW","down":"KeyS","left":"KeyA","right":"KeyD"}}])");
+
+    h.engine.buttonDown(source("KeyW"), ms(0));
+    REQUIRE(h.recorder.frames.size() == 1);
+    CHECK(lastPoint(h.recorder).action == TouchAction::Down);
+    const gs::protocol::TouchPoint centre = lastPoint(h.recorder);
+
+    const std::optional<Microseconds> due = h.engine.nextWakeup();
+    REQUIRE(due.has_value());
+    h.engine.tick(*due);
+    REQUIRE(h.recorder.frames.size() == 2);
+    CHECK(lastPoint(h.recorder).action == TouchAction::Move);
+    CHECK(lastPoint(h.recorder).y < centre.y);
+    CHECK(lastPoint(h.recorder).y > centre.y - 0.1 * 65535);
+
+    h.engine.tick(ms(120));
+    CHECK(lastPoint(h.recorder).action == TouchAction::Move);
+    CHECK(lastPoint(h.recorder).y == doctest::Approx(centre.y - 0.1 * 65535).epsilon(0.001));
+    CHECK_FALSE(h.engine.nextWakeup().has_value());
+
+    h.engine.buttonUp(source("KeyW"), ms(200));
+    CHECK(lastPoint(h.recorder).action == TouchAction::Up);
+    CHECK(h.engine.activeTouches() == 0);
+}

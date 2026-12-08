@@ -227,7 +227,7 @@ MappingEngine::Built MappingEngine::build(const Control& control, const Coordina
     const Vec2 position = mapper.position(control.anchor, control.offset);
     const auto perCount = [&](Vec2 sensitivity) { return mapper.extent({sensitivity.x / 1000.0, sensitivity.y / 1000.0}); };
     const auto stick = [&](double radius, Vec2 hero, std::uint16_t walkMsPerUnit, bool stopOnRelease, double walkScale,
-                           double sprintScale) {
+                           double sprintScale, Microseconds glide = Microseconds{0}) {
         return Built{JoystickComponent{{.center = position,
                                         .radius = mapper.radius(radius),
                                         .walkScale = walkScale,
@@ -236,7 +236,9 @@ MappingEngine::Built MappingEngine::build(const Control& control, const Coordina
                                         .unit = mapper.radius(1.0),
                                         .walkPerUnit = milliseconds(walkMsPerUnit),
                                         .stopOnRelease = stopOnRelease,
-                                        .locate = m_locateCursor.get()}}};
+                                        .locate = m_locateCursor.get(),
+                                        .glide = glide,
+                                        .frame = m_frame}}};
     };
     const auto twoFrames = m_frame * 2;
 
@@ -257,7 +259,8 @@ MappingEngine::Built MappingEngine::build(const Control& control, const Coordina
         return {ButtonComponent{{position, tapFor}}, false, {.trigger = Trigger::Turbo, .rateHz = rate}};
     }
     if (const auto* wasd = std::get_if<WasdControl>(&control.kind)) {
-        return stick(wasd->radius, {}, RightWalkControl{}.walkMsPerUnit, true, wasd->walkScale, wasd->sprintScale);
+        return stick(wasd->radius, {}, RightWalkControl{}.walkMsPerUnit, true, wasd->walkScale, wasd->sprintScale,
+                     milliseconds(wasd->glideMs));
     }
     if (const auto* walker = std::get_if<RightWalkControl>(&control.kind)) {
         const WasdControl plain;

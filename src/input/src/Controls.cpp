@@ -184,12 +184,14 @@ void JoystickComponent::signal(Slot slot, TriggerSignal signal, Microseconds now
     if (on && (slot == Slot::Up || slot == Slot::Down || slot == Slot::Left || slot == Slot::Right)) {
         stopWalking();
     }
+    m_now = now;
     update(out);
 }
 
 void JoystickComponent::follow(Microseconds now, TouchOutput& out)
 {
     if (m_walkHeld && walkTowardCursor(now)) {
+        m_now = now;
         update(out);
     }
 }
@@ -219,6 +221,7 @@ void JoystickComponent::walkToward(Vec2 point, Microseconds now, TouchOutput& ou
 {
     if (aimWalk(point, now)) {
         m_walkHeld = false;
+        m_now = now;
         update(out);
     }
 }
@@ -238,20 +241,27 @@ void JoystickComponent::setFrozen(bool frozen, TouchOutput& out)
     m_frozen = frozen;
     if (!frozen) {
         update(out);
+    } else {
+        stopGlide();
     }
 }
 
 std::optional<Microseconds> JoystickComponent::nextDeadline() const noexcept
 {
-    return m_walking && !m_walkHeld ? m_walkUntil : std::nullopt;
+    std::optional<Microseconds> due = m_glideNext;
+    if (m_walking && !m_walkHeld && m_walkUntil && (!due || *m_walkUntil < *due)) {
+        due = m_walkUntil;
+    }
+    return due;
 }
 
-void JoystickComponent::axis(Slot slot, Vec2 value, Microseconds, TouchOutput& out)
+void JoystickComponent::axis(Slot slot, Vec2 value, Microseconds now, TouchOutput& out)
 {
     if (slot != Slot::Stick) {
         return;
     }
     m_stick = clampToUnitCircle(value);
+    m_now = now;
     update(out);
 }
 
@@ -267,9 +277,11 @@ Vec2 JoystickComponent::target() const noexcept
 void JoystickComponent::update(TouchOutput& out)
 {
     if (m_frozen) {
+        stopGlide();
         return;
     }
     if (!holding()) {
+        stopGlide();
         if (m_pointer) {
             out.up(*m_pointer, add(m_landing, {m_offset.x * m_config.radius.x, m_offset.y * m_config.radius.y}));
             m_pointer.reset();
@@ -284,12 +296,63 @@ void JoystickComponent::update(TouchOutput& out)
             return;
         }
         m_offset = {};
+        stopGlide();
     }
     const Vec2 goal = target();
+    if (m_glideNext) {
+        if (goal != m_glideTo) {
+            beginGlide(goal);
+        }
+        return;
+    }
     if (m_offset == goal) {
         return;
     }
-    moveTo(goal, out);
+    if (m_config.glide <= Microseconds::zero()) {
+        moveTo(goal, out);
+        return;
+    }
+    beginGlide(goal);
+}
+
+void JoystickComponent::beginGlide(Vec2 goal) noexcept
+{
+    m_glideFrom = m_offset;
+    m_glideTo = goal;
+    m_glideStart = m_now;
+    const Microseconds end = m_now + m_config.glide;
+    Microseconds next = m_now + m_config.frame;
+    if (m_config.frame.count() <= 0 || next > end) {
+        next = end;
+    }
+    m_glideNext = next;
+}
+
+void JoystickComponent::stopGlide() noexcept
+{
+    m_glideNext.reset();
+}
+
+void JoystickComponent::stepGlide(Microseconds now, TouchOutput& out)
+{
+    if (!m_glideNext || now < *m_glideNext) {
+        return;
+    }
+    const Microseconds span = m_config.glide;
+    double progress = 1.0;
+    if (span.count() > 0) {
+        progress = std::clamp(static_cast<double>((now - m_glideStart).count()) / static_cast<double>(span.count()),
+                              0.0, 1.0);
+    }
+    moveTo(add(m_glideFrom, scale(add(m_glideTo, scale(m_glideFrom, -1.0)), progress)), out);
+    if (progress >= 1.0) {
+        m_glideNext.reset();
+        return;
+    }
+    m_glideNext = now + m_config.frame;
+    if (*m_glideNext > m_glideStart + span) {
+        m_glideNext = m_glideStart + span;
+    }
 }
 
 bool JoystickComponent::holding() const noexcept
@@ -299,6 +362,8 @@ bool JoystickComponent::holding() const noexcept
 
 void JoystickComponent::tick(Microseconds now, TouchOutput& out)
 {
+    m_now = now;
+    stepGlide(now, out);
     if (!m_walking || m_walkHeld || !m_walkUntil || now < *m_walkUntil) {
         return;
     }
@@ -308,6 +373,7 @@ void JoystickComponent::tick(Microseconds now, TouchOutput& out)
 
 void JoystickComponent::reset(TouchOutput& out)
 {
+    stopGlide();
     if (m_pointer) {
         out.cancel(*m_pointer, add(m_landing, {m_offset.x * m_config.radius.x, m_offset.y * m_config.radius.y}));
         m_pointer.reset();

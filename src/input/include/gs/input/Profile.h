@@ -164,6 +164,7 @@ struct WasdControl {
     double radius = 0.12;
     double walkScale = 0.5;
     double sprintScale = 1.6;
+    std::uint16_t glideMs = 0;
 
     template <typename V, typename Self>
     static void visit(V& v, Self& m)
@@ -179,6 +180,7 @@ struct WasdControl {
         v.number("radius", m.radius, 0.01, 1.0);
         v.number("walkScale", m.walkScale, 0.1, 1.0);
         v.number("sprintScale", m.sprintScale, 1.0, 3.0);
+        v.integer("glideMs", m.glideMs, 0, 500);
     }
 
     friend bool operator==(const WasdControl&, const WasdControl&) = default;

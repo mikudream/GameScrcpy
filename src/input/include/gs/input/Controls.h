@@ -120,6 +120,8 @@ struct JoystickConfig {
     Microseconds walkPerUnit{600'000};
     bool stopOnRelease = true;
     const CursorLocator* locate = nullptr;
+    Microseconds glide{0};
+    Microseconds frame{16'667};
 };
 
 class JoystickComponent
@@ -148,6 +150,9 @@ private:
     [[nodiscard]] bool holding() const noexcept;
     void update(TouchOutput& out);
     void moveTo(Vec2 offset, TouchOutput& out);
+    void beginGlide(Vec2 goal) noexcept;
+    void stopGlide() noexcept;
+    void stepGlide(Microseconds now, TouchOutput& out);
     bool walkTowardCursor(Microseconds now);
     bool aimWalk(Vec2 point, Microseconds now);
     void stopWalking() noexcept;
@@ -168,6 +173,11 @@ private:
     Vec2 m_walkDirection;
     Microseconds m_walkPressed{};
     std::optional<Microseconds> m_walkUntil;
+    Microseconds m_now{0};
+    Vec2 m_glideFrom;
+    Vec2 m_glideTo;
+    Microseconds m_glideStart{0};
+    std::optional<Microseconds> m_glideNext;
     bool m_frozen = false;
 };
 

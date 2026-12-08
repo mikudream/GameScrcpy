@@ -234,6 +234,32 @@ TEST_CASE("all eight key directions point within 1 degree of their ideal angle i
     }
 }
 
+TEST_CASE("a gliding joystick slides from its centre to the target over the glide time")
+{
+    const Vec2 centre{0.2, 0.7};
+    const Vec2 radius{0.0675, 0.12};
+    Rig rig;
+    JoystickComponent stick{{.center = centre, .radius = radius, .glide = ms(100), .frame = ms(20)}};
+
+    stick.signal(Slot::Up, TriggerSignal::Activate, ms(0), rig.out);
+    rig.settle(stick, ms(0));
+    REQUIRE(rig.sink.frames.size() == 1);
+    CHECK(rig.last() == std::vector{at(TouchAction::Down, 0, 0.2, 0.7)});
+    REQUIRE(stick.nextDeadline().has_value());
+
+    rig.settle(stick, ms(20));
+    CHECK(rig.last() == std::vector{at(TouchAction::Move, 0, 0.2, 0.7 - 0.12 * 0.2)});
+    rig.settle(stick, ms(60));
+    CHECK(rig.last() == std::vector{at(TouchAction::Move, 0, 0.2, 0.7 - 0.12 * 0.6)});
+    rig.settle(stick, ms(100));
+    CHECK(rig.last() == std::vector{at(TouchAction::Move, 0, 0.2, 0.7 - 0.12)});
+    CHECK_FALSE(stick.nextDeadline().has_value());
+
+    stick.signal(Slot::Up, TriggerSignal::Deactivate, ms(200), rig.out);
+    rig.settle(stick, ms(200));
+    CHECK(rig.last() == std::vector{at(TouchAction::Up, 0, 0.2, 0.7 - 0.12)});
+}
+
 TEST_CASE("an analog stick deflects the joystick proportionally (MAP-015)")
 {
     Rig rig;
