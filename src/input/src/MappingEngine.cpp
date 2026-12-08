@@ -1142,6 +1142,9 @@ void MappingEngine::runWheelChoice(std::size_t control, int cell, Microseconds n
                                     m_controls[*target].component);
     const Microseconds hold = wheel.tapHold();
     deliverToControl(*target, primary, TriggerSignal::Activate, now);
+    std::erase_if(m_wheelReleases, [&](const WheelRelease& release) {
+        return release.control == *target && release.slot == primary;
+    });
     m_wheelReleases.push_back({.control = *target, .slot = primary, .at = now + hold});
 }
 
@@ -1156,6 +1159,9 @@ void MappingEngine::releaseWheelPresses(Microseconds now)
         return true;
     });
     for (const WheelRelease& release : due) {
+        if (m_controls[release.control].held > 0) {
+            continue;
+        }
         deliverToControl(release.control, release.slot, TriggerSignal::Deactivate, now);
     }
 }
@@ -1291,6 +1297,7 @@ void MappingEngine::refresh(Microseconds now)
                 releaseEntry(entry, now, false);
             }
             resetComponent(index);
+            std::erase_if(m_wheelReleases, [&](const WheelRelease& release) { return release.control == index; });
         }
     }
     if (changed && m_compiled) {
@@ -1393,6 +1400,7 @@ bool MappingEngine::resetControl(std::string_view id, Microseconds now)
         releaseEntry(entry, now, false);
     }
     resetComponent(*index);
+    std::erase_if(m_wheelReleases, [&](const WheelRelease& release) { return release.control == *index; });
     settle(now);
     return true;
 }

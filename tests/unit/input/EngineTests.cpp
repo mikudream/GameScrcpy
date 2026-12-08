@@ -1586,3 +1586,83 @@ TEST_CASE("2026-11-14: a touch rate the user picks replaces twice the refresh ra
     engine.cursor(CursorPhase::Up, {0.55, 0.5}, Microseconds{11'000});
     CHECK(recorder.lastAction() == TouchAction::Up);
 }
+
+TEST_CASE("a wheel control cell leaves its target pressed while the target's own key is held")
+{
+    Harness h(R"("controls":[
+        {"id":"hold","type":"hold","anchor":"topLeft","offset":[0.2,0.2],"inputs":{"press":"KeyH"}},
+        {"id":"items","type":"actionWheel","inputs":{"press":"KeyB","look":"Mouse.Move"},
+         "cells":[{"name":"hold","action":"control","control":"hold"},{}]}])");
+
+    h.engine.buttonDown(source("KeyB"), ms(0));
+    h.engine.motion(source("Mouse.Move"), 0, -30, ms(10));
+    REQUIRE(h.engine.controlStatus("items")->cell == 0);
+    h.engine.buttonUp(source("KeyB"), ms(20));
+    REQUIRE(h.engine.activeTouches() == 1);
+    REQUIRE(h.engine.controlStatus("hold")->touching);
+
+    h.engine.buttonDown(source("KeyH"), ms(25));
+    const std::optional<Microseconds> release = h.engine.nextWakeup();
+    REQUIRE(release.has_value());
+    h.engine.tick(*release);
+    CHECK(h.engine.activeTouches() == 1);
+    CHECK(h.engine.controlStatus("hold")->touching);
+
+    h.engine.buttonUp(source("KeyH"), ms(200));
+    CHECK(h.engine.activeTouches() == 0);
+}
+
+TEST_CASE("a second wheel choice of one target restarts its release instead of inheriting the first deadline")
+{
+    Harness h(R"("controls":[
+        {"id":"hold","type":"hold","anchor":"topLeft","offset":[0.2,0.2],"inputs":{"press":"KeyH"}},
+        {"id":"items","type":"actionWheel","inputs":{"press":"KeyB","look":"Mouse.Move"},
+         "cells":[{"name":"hold","action":"control","control":"hold"},{}]}])");
+
+    h.engine.buttonDown(source("KeyB"), ms(0));
+    h.engine.motion(source("Mouse.Move"), 0, -30, ms(10));
+    h.engine.buttonUp(source("KeyB"), ms(20));
+    REQUIRE(h.engine.activeTouches() == 1);
+
+    h.engine.buttonDown(source("KeyB"), ms(30));
+    h.engine.motion(source("Mouse.Move"), 0, -30, ms(35));
+    h.engine.buttonUp(source("KeyB"), ms(40));
+    REQUIRE(h.engine.activeTouches() == 1);
+
+    h.engine.tick(ms(53) + Microseconds{332});
+    CHECK(h.engine.activeTouches() == 1);
+    CHECK(h.engine.controlStatus("hold")->touching);
+
+    h.engine.tick(ms(74));
+    CHECK(h.engine.activeTouches() == 0);
+}
+
+TEST_CASE("a wheel tap cell chosen again inside its hold window taps twice")
+{
+    Harness h(R"("controls":[
+        {"id":"items","type":"actionWheel","inputs":{"press":"KeyB","look":"Mouse.Move"},
+         "cells":[{"name":"spot","action":"tap","at":[0.1,0]},{}]}])");
+    const auto downs = [&h] {
+        std::size_t count = 0;
+        for (const TouchFrame& frame : h.recorder.frames) {
+            for (const auto& point : frame.points) {
+                count += point.action == TouchAction::Down ? 1 : 0;
+            }
+        }
+        return count;
+    };
+
+    h.engine.buttonDown(source("KeyB"), ms(0));
+    h.engine.motion(source("Mouse.Move"), 0, -30, ms(10));
+    h.engine.buttonUp(source("KeyB"), ms(20));
+    REQUIRE(downs() == 1);
+
+    h.engine.buttonDown(source("KeyB"), ms(30));
+    h.engine.motion(source("Mouse.Move"), 0, -30, ms(35));
+    h.engine.buttonUp(source("KeyB"), ms(40));
+    CHECK(downs() == 2);
+    CHECK(h.engine.activeTouches() == 1);
+
+    h.engine.tick(ms(74));
+    CHECK(h.engine.activeTouches() == 0);
+}

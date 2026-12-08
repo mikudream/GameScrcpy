@@ -1093,7 +1093,11 @@ void ActionWheelComponent::close(bool choose, Microseconds now, TouchOutput& out
         return;
     }
     m_choice = chosen;
-    if (slot->action == WheelAction::Tap && !m_tap) {
+    if (slot->action == WheelAction::Tap) {
+        if (m_tap) {
+            out.up(*std::exchange(m_tap, std::nullopt), m_tapAt);
+            m_tapEnd.reset();
+        }
         m_tapAt = slot->at;
         m_tap = out.down(slot->at);
         if (m_tap) {
